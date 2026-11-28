@@ -123,3 +123,12 @@ export async function deleteGame(id: string) {
   await store.deleteGame(id);
   useApp.getState().bump();
 }
+
+/** Persist review decisions. Gaps are stored as null in JSON, as the pipeline writes them. */
+export async function saveReviewedGame(game: GameBundle) {
+  const g = await store.getGame(game.id);
+  if (!g) return;
+  const json = JSON.stringify(game, (_, v) => (typeof v === 'number' && Number.isNaN(v) ? null : v));
+  await store.saveGame(metaFor(game, g.meta.videoUri), json);
+  useApp.getState().bump();
+}

@@ -16,7 +16,7 @@ import { PlayerStrip } from '@/features/game/PlayerStrip';
 import { Scrubber } from '@/features/game/Scrubber';
 import { StatHud, useLiveBox } from '@/features/game/StatHud';
 import { VideoStage } from '@/features/game/VideoStage';
-import { useGame } from '@/state/games';
+import { saveReviewedGame, useGame } from '@/state/games';
 
 export default function GameScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
@@ -32,10 +32,19 @@ export default function GameScreen() {
       </View>
     );
   }
-  return <Playback game={loaded.game} source={loaded.video} />;
+  return <Playback initial={loaded.game} source={loaded.video} />;
 }
 
-function Playback({ game, source }: { game: GameBundle; source: VideoSource }) {
+function Playback({ initial, source }: { initial: GameBundle; source: VideoSource }) {
+  const [game, setGame] = useState(initial);
+  const review = (eventId: string, keep: boolean) => {
+    const next: GameBundle = {
+      ...game,
+      events: keep ? game.events.map((e) => (e.id === eventId ? { ...e, reviewed: true } : e)) : game.events.filter((e) => e.id !== eventId),
+    };
+    setGame(next);
+    if (!next.sample) saveReviewedGame(next).catch(() => {});
+  };
   const insets = useSafeAreaInsets();
   const { width, height } = useWindowDimensions();
   const landscape = width > height;
@@ -135,7 +144,7 @@ function Playback({ game, source }: { game: GameBundle; source: VideoSource }) {
       <PlayerStrip game={game} focusId={focusId} onFocus={setFocusId} />
       <StatHud game={game} focusId={focusId} onFocus={setFocusId} />
       <Segmented options={['plays', 'chart', 'box'] as const} labels={{ plays: 'Plays', chart: 'Shot chart', box: 'Box score' }} value={tab} onChange={setTab} />
-      {tab === 'plays' && <Plays game={game} focusId={focusId} onSeek={seek} />}
+      {tab === 'plays' && <Plays game={game} focusId={focusId} onSeek={seek} onReview={review} />}
       {tab === 'chart' && <LiveChart game={game} focusId={focusId} />}
       {tab === 'box' && <BoxTable game={game} focusId={focusId} onFocus={setFocusId} />}
     </View>

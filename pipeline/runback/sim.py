@@ -35,6 +35,11 @@ class SimPlayer:
     target: np.ndarray | None = None
     pose: str = "run"  # run | shoot | hold
     pose_t: float = 0.0
+    # individual look (BGR): real teammates share a shirt colour, not everything else
+    shirt: tuple = (240, 240, 240)
+    shorts: tuple = (40, 40, 40)
+    skin: tuple = (120, 160, 205)
+    shoes: tuple = (30, 30, 30)
 
 
 @dataclass
@@ -80,10 +85,16 @@ class Sim:
         self.rim = np.array([0.0, court.ring_y])
         names = [("a1", "Jamal", "A"), ("a2", "Theo", "A"), ("a3", "Kai", "A"), ("b1", "Marcus", "B"), ("b2", "Leo", "B"), ("b3", "Dev", "B")]
         spots = [(-4.5, 6.5), (0.5, 8.6), (5.5, 3.5), (-3.5, 5.5), (0.5, 7.4), (4.5, 3.0)]
-        self.players = {
-            pid: SimPlayer(pid, name, team, self.rng.uniform(1.82, 2.0), np.array(spots[i], float))
-            for i, (pid, name, team) in enumerate(names)
-        }
+        skins = [(90, 120, 160), (120, 160, 205), (60, 85, 120), (140, 175, 215), (75, 105, 140), (110, 150, 190)]
+        shorts = [(40, 40, 40), (150, 90, 30), (60, 60, 60), (30, 30, 120), (90, 90, 90), (20, 60, 20)]
+        shoes = [(245, 245, 245), (20, 20, 20), (0, 140, 255), (200, 200, 200), (30, 30, 30), (255, 120, 0)]
+        shirts = {"A": [(242, 242, 242), (225, 230, 236), (236, 236, 222)], "B": [(70, 40, 200), (60, 30, 175), (80, 55, 215)]}
+        self.players = {}
+        for i, (pid, name, team) in enumerate(names):
+            self.players[pid] = SimPlayer(
+                pid, name, team, self.rng.uniform(1.78, 2.02), np.array(spots[i], float),
+                shirt=shirts[team][i % 3], shorts=shorts[i], skin=skins[i], shoes=shoes[i],
+            )
         self.offense = "A"
         self.holder: str | None = "a2"
         self.flight: Flight | None = None
@@ -227,7 +238,13 @@ class Sim:
         else:
             p_make = max(0.15, 0.68 - 0.055 * d - (0.12 if contest < 1.2 else 0))
             made = self.rng.random() < p_make
-            end = np.array([0.0, self.court.ring_y, self.court.ring_h + 0.15])
+            if made:
+                end = np.array([0.0, self.court.ring_y, self.court.ring_h - 0.3])  # through the ring
+            else:
+                # off the front, back or side of the rim, never through the middle
+                a = self.rng.uniform(0, 2 * math.pi)
+                r = self.court.ring_d / 2 + self.rng.uniform(0.12, 0.3)
+                end = np.array([r * math.cos(a), self.court.ring_y + r * math.sin(a), self.court.ring_h + 0.05])
             self.flight = Flight("shot", start, end, self.t + 0.25, 0.9 + d * 0.05, 1.6 + d * 0.12, shooter_id=h.id, made=made)
         self.holder = None
 
@@ -260,13 +277,14 @@ class Sim:
                     self.events.append(TruthEvent(self.t, "ASSIST", self.last_pass[0], s.team, related=s.id))
                 self.score[s.team] += pts
                 d = self.team(self.other(s.team))[0]
-                self.flight = Flight("bounce", fl.end, np.array([0.0, self.court.ring_y + 0.3, 0.2]), self.t, 0.5, 0.0)
+                self.flight = Flight("bounce", fl.end, np.array([0.0, self.court.ring_y + 0.2, 0.15]), self.t, 0.45, 0.0)
                 self.change_possession(d.id, check=True)
             else:
                 a = self.rng.uniform(20, 160)
                 r = self.rng.uniform(1.2, 3.5)
                 end = np.array([r * math.cos(math.radians(a)), self.court.ring_y + r * math.sin(math.radians(a)), 0.3])
-                self.flight = Flight("bounce", fl.end, end, self.t, 0.8, 1.0)
+                # bounce up and away from where it hit, never back over the ring
+                self.flight = Flight("bounce", fl.end, end, self.t, 0.8, 0.6)
             return
         if fl.kind == "bounce":
             if self.holder is None:
@@ -347,8 +365,6 @@ class Sim:
                 return self.hand_pos(self.players[fl.shooter_id])
             p = fl.start + (fl.end - fl.start) * u
             p[2] += 4 * fl.apex * u * (1 - u)
-            if fl.kind == "shot" and fl.made and u > 0.97:
-                p[2] -= 0.3
             return p
         if self.loose is not None:
             return self.loose

@@ -11,9 +11,6 @@ from .camera import Camera
 from .court import Court
 from .sim import Sim
 
-TEAM_BGR = {"A": (240, 240, 240), "B": (70, 40, 200)}  # white shirts vs red shirts
-SKIN = (120, 160, 205)
-LIMBS = [(5, 7), (7, 9), (6, 8), (8, 10), (11, 13), (13, 15), (12, 14), (14, 16)]
 
 
 def default_camera(w: int = 960, h: int = 540) -> Camera:
@@ -67,19 +64,25 @@ def render_background(cam: Camera, court: Court) -> np.ndarray:
     return img
 
 
-def draw_player(img, uv: np.ndarray, team: str, scale: float):
+def draw_player(img, uv: np.ndarray, p, scale: float):
     t = max(2, int(5 * scale))
-    shirt = TEAM_BGR[team]
     pt = lambda i: tuple(np.round(uv[i]).astype(int))  # noqa: E731
-    for a, b in LIMBS:
-        cv2.line(img, pt(a), pt(b), SKIN if a in (7, 8, 9, 10) or b in (9, 10) else (40, 40, 40), t, cv2.LINE_AA)
+    # legs: shorts to the knee, skin below, shoes at the ankle
+    for a, b in [(11, 13), (12, 14)]:
+        cv2.line(img, pt(a), pt(b), p.shorts, t + 2, cv2.LINE_AA)
+    for a, b in [(13, 15), (14, 16)]:
+        cv2.line(img, pt(a), pt(b), p.skin, t, cv2.LINE_AA)
+    for k in (15, 16):
+        cv2.circle(img, pt(k), max(2, t // 2 + 1), p.shoes, -1, cv2.LINE_AA)
+    for a, b in [(7, 9), (8, 10)]:
+        cv2.line(img, pt(a), pt(b), p.skin, t, cv2.LINE_AA)
     torso = np.round(uv[[5, 6, 12, 11]]).astype(np.int32)
-    cv2.fillPoly(img, [torso], shirt, cv2.LINE_AA)
-    cv2.line(img, pt(5), pt(7), shirt, t + 1, cv2.LINE_AA)
-    cv2.line(img, pt(6), pt(8), shirt, t + 1, cv2.LINE_AA)
+    cv2.fillPoly(img, [torso], p.shirt, cv2.LINE_AA)
+    cv2.line(img, pt(5), pt(7), p.shirt, t + 1, cv2.LINE_AA)
+    cv2.line(img, pt(6), pt(8), p.shirt, t + 1, cv2.LINE_AA)
     head = uv[0] * 0.5 + uv[17] * 0.5
     rad = max(3, int(np.linalg.norm(uv[17] - uv[0]) * 0.9))
-    cv2.circle(img, tuple(np.round(head).astype(int)), rad, SKIN, -1, cv2.LINE_AA)
+    cv2.circle(img, tuple(np.round(head).astype(int)), rad, p.skin, -1, cv2.LINE_AA)
 
 
 def render_video(sim: Sim, cam: Camera, out_path: str, crf: int = 30):
@@ -90,26 +93,32 @@ def render_video(sim: Sim, cam: Camera, out_path: str, crf: int = 30):
         stdin=subprocess.PIPE,
     )
     for fr in sim.frames:
-        img = bg.copy()
-        items = []
-        for pid, j in fr.joints.items():
-            uv, z = cam.project(j)
-            items.append((float(z.mean()), "p", pid, uv, z))
-        buv, bz = cam.project(fr.ball[None, :])
-        items.append((float(bz[0]), "b", None, buv, bz))
-        # shadows first
-        for pid, feet in fr.feet.items():
-            c, _ = cam.project(np.array([[feet[0], feet[1], 0]]))
-            cv2.ellipse(img, tuple(np.round(c[0]).astype(int)), (14, 5), 0, 0, 360, (45, 65, 95), -1, cv2.LINE_AA)
-        for depth, kind, pid, uv, z in sorted(items, key=lambda x: -x[0]):
-            if kind == "p":
-                draw_player(img, uv, sim.players[pid].team, 12 / max(depth, 1))
-            else:
-                rad = max(3, int(110 / max(depth, 1) * 0.12 * 3))
-                cv2.circle(img, tuple(np.round(uv[0]).astype(int)), rad, (30, 110, 235), -1, cv2.LINE_AA)
-                cv2.circle(img, tuple(np.round(uv[0]).astype(int)), rad, (20, 50, 120), 1, cv2.LINE_AA)
+        img = render_frame(sim, cam, bg, fr)
         proc.stdin.write(img.tobytes())
     proc.stdin.close()
     proc.wait()
     if proc.returncode:
         raise RuntimeError("ffmpeg failed")
+
+
+def render_frame(sim: Sim, cam: Camera, bg: np.ndarray, fr) -> np.ndarray:
+    """Draw one simulated frame (players back-to-front, ball) over the static court background."""
+    img = bg.copy()
+    items = []
+    for pid, j in fr.joints.items():
+        uv, z = cam.project(j)
+        items.append((float(z.mean()), "p", pid, uv, z))
+    buv, bz = cam.project(fr.ball[None, :])
+    items.append((float(bz[0]), "b", None, buv, bz))
+    # shadows first
+    for pid, feet in fr.feet.items():
+        c, _ = cam.project(np.array([[feet[0], feet[1], 0]]))
+        cv2.ellipse(img, tuple(np.round(c[0]).astype(int)), (14, 5), 0, 0, 360, (45, 65, 95), -1, cv2.LINE_AA)
+    for depth, kind, pid, uv, z in sorted(items, key=lambda x: -x[0]):
+        if kind == "p":
+            draw_player(img, uv, sim.players[pid], 12 / max(depth, 1))
+        else:
+            rad = max(3, int(110 / max(depth, 1) * 0.12 * 3))
+            cv2.circle(img, tuple(np.round(uv[0]).astype(int)), rad, (30, 110, 235), -1, cv2.LINE_AA)
+            cv2.circle(img, tuple(np.round(uv[0]).astype(int)), rad, (20, 50, 120), 1, cv2.LINE_AA)
+    return img

@@ -119,7 +119,7 @@ export function StatHud({ game, focusId, onFocus }: { game: GameBundle; focusId:
       {line ? <PlayerGrid line={line} labels={L} /> : <TeamGrid game={game} lines={box.lines} labels={L} />}
       {box.pendingReview > 0 && (
         <Body size={11} tone="muted" style={{ marginTop: 6 }}>
-          {box.pendingReview} play{box.pendingReview > 1 ? 's' : ''} waiting for review aren’t counted yet
+          {box.pendingReview === 1 ? '1 play needs review and isn’t counted yet' : `${box.pendingReview} plays need review and aren’t counted yet`}
         </Body>
       )}
     </View>

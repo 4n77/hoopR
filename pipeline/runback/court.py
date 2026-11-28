@@ -46,3 +46,16 @@ class Court:
 
 
 FIBA = Court()
+
+
+LANDMARKS = {
+    "BASELINE_LEFT_CORNER": lambda c: (-c.width / 2, 0.0),
+    "BASELINE_RIGHT_CORNER": lambda c: (c.width / 2, 0.0),
+    "LANE_LEFT_BASELINE": lambda c: (-c.lane_w / 2, 0.0),
+    "LANE_RIGHT_BASELINE": lambda c: (c.lane_w / 2, 0.0),
+    "FT_LINE_LEFT": lambda c: (-c.lane_w / 2, c.ft_y),
+    "FT_LINE_RIGHT": lambda c: (c.lane_w / 2, c.ft_y),
+    "TOP_OF_KEY": lambda c: (0.0, c.ring_y + c.three_r),
+    "CORNER_THREE_LEFT": lambda c: (-c.corner_x, 0.0),
+    "CORNER_THREE_RIGHT": lambda c: (c.corner_x, 0.0),
+}

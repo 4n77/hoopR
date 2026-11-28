@@ -8,9 +8,10 @@ import { formatClock, formatDistance } from '@/domain/units';
 import { usePlaybackMs } from './clock';
 import { PlayerBadge } from './StatHud';
 
-type Filter = 'ALL' | 'SHOTS' | 'MAKES' | 'MISSES' | 'DEFENCE';
+type Filter = 'ALL' | 'REVIEW' | 'SHOTS' | 'MAKES' | 'MISSES' | 'DEFENCE';
 const FILTERS: [Filter, string][] = [
   ['ALL', 'All'],
+  ['REVIEW', 'Needs review'],
   ['SHOTS', 'Shots'],
   ['MAKES', 'Makes'],
   ['MISSES', 'Misses'],
@@ -25,6 +26,8 @@ function keep(e: GameEvent, f: Filter) {
       return e.type === 'SHOT' && !!e.made;
     case 'MISSES':
       return e.type === 'SHOT' && !e.made;
+    case 'REVIEW':
+      return !counts(e);
     case 'DEFENCE':
       return e.type === 'STEAL' || e.type === 'BLOCK' || (e.type === 'REBOUND' && !e.offensive);
     default:
@@ -32,7 +35,7 @@ function keep(e: GameEvent, f: Filter) {
   }
 }
 
-export function Plays({ game, focusId, onSeek }: { game: GameBundle; focusId: string | null; onSeek: (ms: number) => void }) {
+export function Plays({ game, focusId, onSeek, onReview }: { game: GameBundle; focusId: string | null; onSeek: (ms: number) => void; onReview?: (id: string, keep: boolean) => void }) {
   const [filter, setFilter] = useState<Filter>('ALL');
   const ms = usePlaybackMs(250);
   const players = useMemo(() => new Map(game.players.map((p) => [p.id, p])), [game]);
@@ -63,12 +66,12 @@ export function Plays({ game, focusId, onSeek }: { game: GameBundle; focusId: st
             const cur = e.id === currentId;
             const pending = !counts(e);
             return (
+              <View key={e.id} style={{ borderTopWidth: i ? 1 : 0, borderTopColor: colors.line }}>
               <Pressable
-                key={e.id}
                 onPress={() => onSeek(Math.max(0, e.t - 2500))}
                 accessibilityLabel={`${formatClock(e.t)} ${p?.name} ${eventLabel(e, game.scoring)}`}
                 style={({ pressed }) => [
-                  { flexDirection: 'row', alignItems: 'center', gap: space.sm, paddingHorizontal: space.md, paddingVertical: 10, borderTopWidth: i ? 1 : 0, borderTopColor: colors.line, opacity: past ? 1 : 0.45 },
+                  { flexDirection: 'row', alignItems: 'center', gap: space.sm, paddingHorizontal: space.md, paddingVertical: 10, opacity: past ? 1 : 0.45 },
                   cur && { backgroundColor: colors.brandSoft },
                   pressed && { backgroundColor: colors.raised },
                 ]}
@@ -91,6 +94,24 @@ export function Plays({ game, focusId, onSeek }: { game: GameBundle; focusId: st
                   {eventLabel(e, game.scoring)}
                 </Display>
               </Pressable>
+              {pending && onReview && (
+                <View style={{ flexDirection: 'row', gap: space.sm, paddingHorizontal: space.md, paddingBottom: 10 }}>
+                  <Body size={12} tone="muted" style={{ flex: 1, alignSelf: 'center' }}>
+                    {`Not sure (${Math.round(e.confidence * 100)}%). Watch it, then:`}
+                  </Body>
+                  <Pressable accessibilityRole="button" accessibilityLabel="Count it" onPress={() => onReview(e.id, true)} style={{ paddingHorizontal: 12, height: 30, borderRadius: 15, justifyContent: 'center', backgroundColor: colors.madeSoft, borderWidth: 1, borderColor: colors.made }}>
+                    <Body size={12} weight="bold" color={colors.made}>
+                      Count it
+                    </Body>
+                  </Pressable>
+                  <Pressable accessibilityRole="button" accessibilityLabel="Not it" onPress={() => onReview(e.id, false)} style={{ paddingHorizontal: 12, height: 30, borderRadius: 15, justifyContent: 'center', backgroundColor: colors.missSoft, borderWidth: 1, borderColor: colors.miss }}>
+                    <Body size={12} weight="bold" color={colors.miss}>
+                      Not it
+                    </Body>
+                  </Pressable>
+                </View>
+              )}
+              </View>
             );
           })}
         </View>

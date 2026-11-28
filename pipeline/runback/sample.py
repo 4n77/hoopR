@@ -107,18 +107,81 @@ def build(sim: Sim, cam: Camera, out_dir: str, seed: int = 11):
     return doc, video_path
 
 
+def build_from_pipeline(sim: Sim, cam: Camera, out_dir: str, seed: int = 11):
+    """
+    The sample game as real pipeline output: simulated detections (jittered boxes and poses, missed
+    and occluded players) go through the same tracker and event detector as a real video. Names are
+    attached the way a user would in WHO'S WHO.
+    """
+    import json
+    from collections import Counter
+
+    from .process import process
+    from .synth import synth_frames
+
+    os.makedirs(out_dir, exist_ok=True)
+    video_path = os.path.join(out_dir, "sample-game.mp4")
+    render_video(sim, cam, video_path)
+
+    rng = np.random.default_rng(seed)
+    det_truth: dict[int, str] = {}
+    keep_alive = []
+
+    def frames():
+        for fi, img, dets, truth in synth_frames(sim, cam, seed=seed):
+            for d, pid in zip(dets, truth):
+                det_truth[id(d)] = pid
+            keep_alive.append(dets)
+            X = sim.frames[fi].ball
+            uv, _ = cam.project(X[None, :])
+            v = np.cross(X - cam.pos, [0, 0, 1.0])
+            v = v / np.linalg.norm(v) * 0.12
+            e, _ = cam.project(np.array([X + v, X - v]))
+            seen = rng.random() > 0.05
+            yield fi, img, dets, (uv[0] + rng.normal(0, 1.5, 2)) if seen else None, float(np.linalg.norm(e[0] - e[1]) * rng.normal(1, 0.06)) if seen else float("nan")
+
+    out = os.path.join(out_dir, "sample-game.json")
+    doc, tracks, labels, tracker = process(frames(), court_to_image=cam.floor_homography_normalised(), fps=30, width=cam.w, height=cam.h, players=len(sim.players), out_path=out, game_id="sample-3v3", title="Sample run · 3v3", sample=True)
+    # WHO'S WHO: name each track after the player it actually followed
+    who = {}
+    for t in tracks:
+        ids = [det_truth[id(r.det)] for r in t.history if r.det is not None and id(r.det) in det_truth]
+        if ids:
+            who[labels[t.id]] = Counter(ids).most_common(1)[0][0]
+    team_of_label = {p["id"]: p["team"] for p in doc["players"]}
+    sim_team = {}
+    for label, pid in who.items():
+        sim_team[team_of_label[label]] = sim.players[pid].team
+    team_names = {"A": "White", "B": "Red"}
+    for p in doc["players"]:
+        pid = who.get(p["id"])
+        if pid:
+            p["name"] = sim.players[pid].name
+    for t in doc["teams"]:
+        t["name"] = team_names.get(sim_team.get(t["id"], ""), t["name"])
+        t["color"] = "#F2F2F2" if t["name"] == "White" else "#E0303F"
+    with open(out, "w") as f:
+        json.dump(doc, f, separators=(",", ":"), allow_nan=False)
+    return doc, video_path
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--out", default="../mobile/assets/sample")
     ap.add_argument("--seed", type=int, default=7)
     ap.add_argument("--seconds", type=float, default=45)
+    ap.add_argument("--truth", action="store_true", help="export ground truth instead of running the pipeline")
     args = ap.parse_args()
     sim = Sim(seed=args.seed, duration=args.seconds).run()
-    doc, video = build(sim, default_camera(), args.out)
-    print(f"score {sim.score}  events {len(doc['events'])}  video {os.path.getsize(video) / 1e6:.1f}MB  bundle {os.path.getsize(os.path.join(args.out, 'sample-game.json')) / 1e6:.2f}MB")
+    if args.truth:
+        doc, video = build(sim, default_camera(), args.out)
+    else:
+        doc, video = build_from_pipeline(sim, default_camera(), args.out)
     from collections import Counter
 
-    print(Counter(e["type"] for e in doc["events"]))
+    print(f"true score {sim.score}  events {len(doc['events'])}  video {os.path.getsize(video) / 1e6:.1f}MB  bundle {os.path.getsize(os.path.join(args.out, 'sample-game.json')) / 1e6:.2f}MB")
+    print("found:", Counter(e["type"] for e in doc["events"]), "truth:", Counter(e.type for e in sim.events))
+    print("review:", sum(1 for e in doc["events"] if e["confidence"] < 0.7))
 
 
 if __name__ == "__main__":
