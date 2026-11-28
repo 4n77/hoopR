@@ -2,18 +2,18 @@ import { Pressable, StyleSheet, View } from 'react-native';
 import { router } from 'expo-router';
 import { Tabs, type BottomTabBarProps } from 'expo-router/js-tabs';
 import * as Haptics from 'expo-haptics';
-import { colors, Display, Icon, type IconName } from '@/design';
+import { Body, colors, Icon, radius, type IconName } from '@/design';
 
 const TABS: { name: string; label: string; icon: IconName }[] = [
-  { name: 'games', label: 'GAMES', icon: 'games' },
-  { name: 'shoot', label: 'SHOOT', icon: 'shoot' },
-  { name: 'roster', label: 'ROSTER', icon: 'roster' },
-  { name: 'me', label: 'ME', icon: 'me' },
+  { name: 'games', label: 'Games', icon: 'games' },
+  { name: 'shoot', label: 'Shoot', icon: 'shoot' },
+  { name: 'roster', label: 'Roster', icon: 'roster' },
+  { name: 'me', label: 'Me', icon: 'me' },
 ];
 
 export default function TabsLayout() {
   return (
-    <Tabs screenOptions={{ headerShown: false, sceneStyle: { backgroundColor: colors.black } }} tabBar={(props) => <TabBar {...props} />}>
+    <Tabs screenOptions={{ headerShown: false, sceneStyle: { backgroundColor: colors.bg } }} tabBar={(props) => <TabBar {...props} />}>
       {TABS.map((t) => (
         <Tabs.Screen key={t.name} name={t.name} options={{ title: t.label }} />
       ))}
@@ -21,12 +21,10 @@ export default function TabsLayout() {
   );
 }
 
-/** Black bar, white indicator line on top of the active tab, big central + action. */
 function TabBar({ state, navigateToTab, insets }: BottomTabBarProps) {
   const items = TABS.map((t) => {
     const route = state.routes.find((r) => r.name === t.name);
-    const focused = route ? state.routes[state.index]?.key === route.key : false;
-    return { ...t, route, focused };
+    return { ...t, route, focused: route ? state.routes[state.index]?.key === route.key : false };
   });
   const renderTab = (t: (typeof items)[number]) => (
     <Pressable
@@ -41,36 +39,36 @@ function TabBar({ state, navigateToTab, insets }: BottomTabBarProps) {
       }}
       style={styles.tab}
     >
-      <View style={[styles.indicator, t.focused && { backgroundColor: colors.white }]} />
-      <Icon name={t.icon} size={22} color={t.focused ? colors.white : colors.secondary} />
-      <Display size={15} tone={t.focused ? 'primary' : 'secondary'} style={{ marginTop: 4 }}>
+      <Icon name={t.icon} size={23} color={t.focused ? colors.brand : colors.faint} />
+      <Body size={11} weight={t.focused ? 'bold' : 'medium'} color={t.focused ? colors.text : colors.faint} style={{ marginTop: 3 }}>
         {t.label}
-      </Display>
+      </Body>
     </Pressable>
   );
 
   return (
-    <View style={[styles.bar, { paddingBottom: Math.max(insets.bottom, 8) }]}>
+    <View style={[styles.bar, { paddingBottom: Math.max(insets.bottom, 10) }]}>
       {items.slice(0, 2).map(renderTab)}
-      <Pressable
-        accessibilityRole="button"
-        accessibilityLabel="New: upload game, record game or start shooting"
-        onPress={() => {
-          Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium).catch(() => {});
-          router.push('/create');
-        }}
-        style={({ pressed }) => [styles.plus, pressed && { backgroundColor: colors.black }]}
-      >
-        {({ pressed }) => <Icon name="plus" size={30} color={pressed ? colors.white : colors.black} />}
-      </Pressable>
+      <View style={styles.tab}>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel="New"
+          onPress={() => {
+            Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium).catch(() => {});
+            router.push('/create');
+          }}
+          style={({ pressed }) => [styles.plus, pressed && { transform: [{ scale: 0.94 }] }]}
+        >
+          <Icon name="plus" size={28} color="#FFFFFF" />
+        </Pressable>
+      </View>
       {items.slice(2).map(renderTab)}
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  bar: { flexDirection: 'row', backgroundColor: colors.black, borderTopWidth: 1, borderTopColor: colors.line, alignItems: 'flex-start' },
-  tab: { flex: 1, alignItems: 'center', paddingBottom: 6 },
-  indicator: { height: 2, alignSelf: 'stretch', marginBottom: 8, backgroundColor: 'transparent' },
-  plus: { width: 64, height: 56, marginTop: -12, backgroundColor: colors.white, borderWidth: 1, borderColor: colors.white, alignItems: 'center', justifyContent: 'center' },
+  bar: { flexDirection: 'row', backgroundColor: colors.surface, borderTopWidth: 1, borderTopColor: colors.line, paddingTop: 10 },
+  tab: { flex: 1, alignItems: 'center' },
+  plus: { width: 56, height: 56, marginTop: -26, borderRadius: radius.lg + 2, backgroundColor: colors.brand, alignItems: 'center', justifyContent: 'center', borderWidth: 4, borderColor: colors.bg },
 });

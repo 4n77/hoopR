@@ -5,15 +5,15 @@ import type { CourtSpec, Point } from '../court';
 import { spotAt } from '../zones';
 import type { DrillConfig, DrillMode, Shot, SpotRange, SpotTarget } from './types';
 
-export const DRILL_META: Record<DrillMode, { title: string; blurb: string }> = {
-  FREE: { title: 'FREE SHOOT', blurb: 'No rules. Every shot tracked.' },
-  FREE_THROWS: { title: 'FREE THROWS', blurb: 'One spot. Percentage and streaks.' },
-  SPOT_UP: { title: 'SPOT-UP 5 SPOTS', blurb: 'Corner, wing, top, wing, corner. Move when told.' },
-  AROUND_THE_WORLD: { title: 'AROUND THE WORLD', blurb: 'Seven spots in order. Make it to move on.' },
-  LADDER: { title: 'DISTANCE LADDER', blurb: 'Start close. Step back after every make.' },
-  TARGET: { title: 'TARGET', blurb: 'Make a number. Beat the clock.' },
-  TIMED: { title: 'TIMED', blurb: 'Max makes before time runs out.' },
-  CUSTOM: { title: 'CUSTOM', blurb: 'Your spots. Your targets.' },
+export const DRILL_META: Record<DrillMode, { title: string }> = {
+  FREE: { title: 'Free shoot' },
+  FREE_THROWS: { title: 'Free throws' },
+  SPOT_UP: { title: 'Spot-up' },
+  AROUND_THE_WORLD: { title: 'Around the world' },
+  LADDER: { title: 'Ladder' },
+  TARGET: { title: 'Target' },
+  TIMED: { title: 'Timed' },
+  CUSTOM: { title: 'Custom' },
 };
 
 export const DEFAULT_CONFIGS: Record<DrillMode, DrillConfig> = {
@@ -24,7 +24,7 @@ export const DEFAULT_CONFIGS: Record<DrillMode, DrillConfig> = {
   LADDER: { mode: 'LADDER', startM: 1.5, stepM: 1, maxM: 7.5 },
   TARGET: { mode: 'TARGET', targetMakes: 100 },
   TIMED: { mode: 'TIMED', durationSec: 300 },
-  CUSTOM: { mode: 'CUSTOM', name: 'MY DRILL', spots: [] },
+  CUSTOM: { mode: 'CUSTOM', name: 'Custom', spots: [] },
 };
 
 export function rangeDistance(court: CourtSpec, range: SpotRange): number {
@@ -200,16 +200,16 @@ export function currentSpot(config: DrillConfig, court: CourtSpec, state: DrillS
 export function drillProgressLine(config: DrillConfig, court: CourtSpec, state: DrillState, activeMs: number): string | null {
   switch (config.mode) {
     case 'TARGET':
-      return `${state.made} / ${config.targetMakes} MADE`;
+      return `${state.made} / ${config.targetMakes} made`;
     case 'TIMED': {
       const left = Math.max(0, config.durationSec * 1000 - activeMs);
       const s = Math.ceil(left / 1000);
-      return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')} LEFT`;
+      return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')} left`;
     }
     case 'LADDER':
-      return state.ladderM != null ? `RUNG ${state.ladderM.toFixed(1)}M · MAX ${config.maxM.toFixed(1)}M` : null;
+      return state.ladderM != null ? `Rung ${state.ladderM.toFixed(1)}m · max ${config.maxM.toFixed(1)}m` : null;
     case 'FREE_THROWS':
-      return config.targetAttempts > 0 ? `${state.attempts} / ${config.targetAttempts} SHOTS` : null;
+      return config.targetAttempts > 0 ? `${state.attempts} / ${config.targetAttempts} shots` : null;
     case 'SPOT_UP':
     case 'AROUND_THE_WORLD':
     case 'CUSTOM': {
@@ -217,19 +217,25 @@ export function drillProgressLine(config: DrillConfig, court: CourtSpec, state: 
       const spot = spots[state.spotIndex];
       if (!spot) return null;
       const progress = spot.goal.type === 'MAKES' ? state.spotMakes : state.spotAttempts;
-      const unit = spot.goal.type === 'MAKES' ? 'MADE' : 'SHOTS';
-      return `SPOT ${state.spotIndex + 1}/${spots.length} · ${spot.label} · ${progress}/${spot.goal.count} ${unit}`;
+      const unit = spot.goal.type === 'MAKES' ? 'made' : 'shots';
+      return `Spot ${state.spotIndex + 1}/${spots.length} · ${sentence(spot.label)} · ${progress}/${spot.goal.count} ${unit}`;
     }
     default:
       return null;
   }
 }
 
+/** 'LEFT CORNER' -> 'Left corner' */
+function sentence(label: string): string {
+  const l = label.toLowerCase();
+  return l.charAt(0).toUpperCase() + l.slice(1);
+}
+
 export function drillTitle(config: DrillConfig): string {
-  if (config.mode === 'CUSTOM') return config.name.toUpperCase();
+  if (config.mode === 'CUSTOM') return config.name;
   const base = DRILL_META[config.mode].title;
   if (config.mode === 'SPOT_UP' || config.mode === 'AROUND_THE_WORLD') {
-    return `${base} · ${config.range === 'THREE' ? '3PT' : 'MID'}`;
+    return `${base} · ${config.range === 'THREE' ? '3PT' : 'Mid'}`;
   }
   return base;
 }

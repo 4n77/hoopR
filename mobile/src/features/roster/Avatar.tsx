@@ -2,17 +2,17 @@ import { Image, View } from 'react-native';
 import { colors, Display } from '@/design';
 import type { Player } from '@/domain/player';
 
-/** Square photo, or initials in a white outline box. */
+/** Round photo, or initials on a brand-tinted disc. */
 export function Avatar({ player, size = 44 }: { player: Pick<Player, 'photoUri' | 'name' | 'nickname'>; size?: number }) {
-  if (player.photoUri) return <Image source={{ uri: player.photoUri }} style={{ width: size, height: size, borderWidth: 1, borderColor: colors.line }} accessibilityIgnoresInvertColors />;
-  const initials = (player.nickname || player.name)
-    .split(/\s+/)
-    .map((w) => w[0])
-    .join('')
-    .slice(0, 2);
+  const r = size / 2;
+  if (player.photoUri) return <Image source={{ uri: player.photoUri }} style={{ width: size, height: size, borderRadius: r }} accessibilityIgnoresInvertColors />;
+  const words = (player.nickname || player.name).trim().split(/\s+/);
+  const initials = (words.length > 1 ? words[0][0] + words[1][0] : words[0].slice(0, 2)) || '?';
   return (
-    <View style={{ width: size, height: size, borderWidth: 1, borderColor: colors.white, alignItems: 'center', justifyContent: 'center' }}>
-      <Display size={size * 0.5}>{initials}</Display>
+    <View style={{ width: size, height: size, borderRadius: r, backgroundColor: colors.brandSoft, alignItems: 'center', justifyContent: 'center' }}>
+      <Display size={size * 0.42} color={colors.brand}>
+        {initials}
+      </Display>
     </View>
   );
 }

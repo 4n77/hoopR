@@ -4,17 +4,22 @@ import { Stack } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import * as SplashScreen from 'expo-splash-screen';
 import * as SystemUI from 'expo-system-ui';
-import { useFonts, BebasNeue_400Regular } from '@expo-google-fonts/bebas-neue';
-import { DMMono_300Light, DMMono_400Regular, DMMono_500Medium } from '@expo-google-fonts/dm-mono';
+import { useFonts } from 'expo-font';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
-import { colors, Mono } from '@/design';
+import { Body, colors, fonts } from '@/design';
 import { useApp } from '@/state/app';
 
 SplashScreen.preventAutoHideAsync().catch(() => {});
-SystemUI.setBackgroundColorAsync(colors.black).catch(() => {});
+SystemUI.setBackgroundColorAsync(colors.bg).catch(() => {});
 
 export default function RootLayout() {
-  const [fontsLoaded, fontError] = useFonts({ BebasNeue_400Regular, DMMono_300Light, DMMono_400Regular, DMMono_500Medium });
+  const [fontsLoaded, fontError] = useFonts({
+    [fonts.display]: require('../../assets/fonts/RunbackCondensed-ExtraBold.ttf'),
+    [fonts.displaySemi]: require('../../assets/fonts/RunbackCondensed-SemiBold.ttf'),
+    [fonts.text]: require('../../assets/fonts/RunbackText-Regular.ttf'),
+    [fonts.textMedium]: require('../../assets/fonts/RunbackText-Medium.ttf'),
+    [fonts.textBold]: require('../../assets/fonts/RunbackText-Bold.ttf'),
+  });
   const ready = useApp((s) => s.ready);
   const init = useApp((s) => s.init);
   const [initError, setInitError] = useState<string | null>(null);
@@ -28,29 +33,29 @@ export default function RootLayout() {
     if (done) SplashScreen.hideAsync().catch(() => {});
   }, [done]);
 
-  if (!done) return <View style={{ flex: 1, backgroundColor: colors.black }} />;
+  if (!done) return <View style={{ flex: 1, backgroundColor: colors.bg }} />;
   if (initError) {
     return (
-      <View style={{ flex: 1, backgroundColor: colors.black, padding: 24, justifyContent: 'center' }}>
-        <Mono>COULD NOT OPEN LOCAL DATA</Mono>
-        <Mono tone="secondary">{initError}</Mono>
+      <View style={{ flex: 1, backgroundColor: colors.bg, padding: 24, justifyContent: 'center' }}>
+        <Body weight="bold">Couldn’t open your data</Body>
+        <Body tone="muted">{initError}</Body>
       </View>
     );
   }
 
   return (
-    <GestureHandlerRootView style={{ flex: 1, backgroundColor: colors.black }}>
+    <GestureHandlerRootView style={{ flex: 1, backgroundColor: colors.bg }}>
       <StatusBar style="light" />
       <Stack
         screenOptions={{
           headerShown: false,
-          contentStyle: { backgroundColor: colors.black },
-          animation: 'fade',
+          contentStyle: { backgroundColor: colors.bg },
+          animation: 'slide_from_right',
           animationDuration: 160,
         }}
       >
         <Stack.Screen name="(tabs)" />
-        <Stack.Screen name="create" options={{ presentation: 'transparentModal', animation: 'fade' }} />
+        <Stack.Screen name="create" options={{ presentation: 'transparentModal', animation: 'slide_from_bottom' }} />
         <Stack.Screen name="shoot/live" options={{ gestureEnabled: false }} />
       </Stack>
     </GestureHandlerRootView>

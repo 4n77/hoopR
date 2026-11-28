@@ -1,6 +1,6 @@
 /** Web preview build: no camera pipeline. Solo tracking runs on-device in the iOS / Android app. */
 import { StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
-import { colors, Mono, space } from '@/design';
+import { colors, Body, space } from '@/design';
 import type { FrameDetections } from './types';
 
 export type DetectorStatus = 'NO_MODEL' | 'LOADING' | 'READY' | 'ERROR';
@@ -11,9 +11,9 @@ export function CameraStage({ style, children }: { active: boolean; detect?: boo
   return (
     <View style={[styles.stage, style]}>
       <View style={[StyleSheet.absoluteFill, styles.center]} pointerEvents="none">
-        <Mono tone="secondary" align="center">
-          CAMERA TRACKING RUNS IN THE iOS / ANDROID APP
-        </Mono>
+        <Body tone="muted" align="center">
+          Camera tracking runs in the mobile app
+        </Body>
       </View>
       {children}
     </View>
@@ -21,6 +21,6 @@ export function CameraStage({ style, children }: { active: boolean; detect?: boo
 }
 
 const styles = StyleSheet.create({
-  stage: { backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.line, overflow: 'hidden' },
+  stage: { backgroundColor: colors.surface, borderRadius: 12, overflow: 'hidden' },
   center: { alignItems: 'center', justifyContent: 'center', padding: space.lg },
 });

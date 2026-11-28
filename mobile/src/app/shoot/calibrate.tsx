@@ -7,7 +7,7 @@ import { Pressable, ScrollView, StyleSheet, View, useWindowDimensions, type Gest
 import { router } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Circle, G, Line, Path, Text as SvgText } from 'react-native-svg';
-import { Button, colors, Display, fonts, Icon, Label, Mono, space } from '@/design';
+import { Body, Button, colors, Display, fonts, Icon, NavBar, space } from '@/design';
 import { localPoint } from '@/design/touch';
 import { type CourtLandmark, LANDMARK_LABELS, courtFor, landmarkPosition, threePointLine, type Point } from '@/domain/court';
 import { apply, computeHomography } from '@/domain/homography';
@@ -16,16 +16,22 @@ import { useShootingSession } from '@/state/shootingSession';
 import { fitStage } from '@/features/shoot/stage';
 
 const LANDMARKS: CourtLandmark[] = ['FT_LINE_LEFT', 'FT_LINE_RIGHT', 'LANE_LEFT_BASELINE', 'LANE_RIGHT_BASELINE', 'BASELINE_LEFT_CORNER', 'BASELINE_RIGHT_CORNER', 'CORNER_THREE_LEFT', 'CORNER_THREE_RIGHT', 'TOP_OF_KEY'];
+/** 'FREE THROW LINE · LEFT END' -> 'Free throw line · left end' */
+function sentence(s: string) {
+  const l = s.toLowerCase();
+  return l.charAt(0).toUpperCase() + l.slice(1);
+}
+
 const SHORT: Record<CourtLandmark, string> = {
-  FT_LINE_LEFT: 'FT LEFT',
-  FT_LINE_RIGHT: 'FT RIGHT',
-  LANE_LEFT_BASELINE: 'LANE L BASE',
-  LANE_RIGHT_BASELINE: 'LANE R BASE',
-  BASELINE_LEFT_CORNER: 'L CORNER',
-  BASELINE_RIGHT_CORNER: 'R CORNER',
-  CORNER_THREE_LEFT: '3PT L CORNER',
-  CORNER_THREE_RIGHT: '3PT R CORNER',
-  TOP_OF_KEY: 'TOP OF ARC',
+  FT_LINE_LEFT: 'FT left',
+  FT_LINE_RIGHT: 'FT right',
+  LANE_LEFT_BASELINE: 'Lane L base',
+  LANE_RIGHT_BASELINE: 'Lane R base',
+  BASELINE_LEFT_CORNER: 'L corner',
+  BASELINE_RIGHT_CORNER: 'R corner',
+  CORNER_THREE_LEFT: '3PT L corner',
+  CORNER_THREE_RIGHT: '3PT R corner',
+  TOP_OF_KEY: 'Top of arc',
 };
 
 type Tap = { landmark: CourtLandmark; image: Point };
@@ -108,50 +114,55 @@ export default function Calibrate() {
     return { arc, lane, base };
   }, [homography, court, stageWidth, stageH]);
 
-  const step = !ring ? 'TAP THE RING' : confirming ? 'DOES THE ARC LINE UP?' : `TAP: ${LANDMARK_LABELS[active]}`;
-  const qualityText = !homography ? `${taps.length} OF 2–4 POINTS` : homography.quality === 'FULL' ? `${taps.length} POINTS · FULL PERSPECTIVE` : homography.quality === 'AFFINE' ? '3 POINTS · ADD A 4TH FOR BEST ACCURACY' : '2 POINTS · LOW ACCURACY · ADD MORE';
+  const step = !ring ? 'Tap the ring' : confirming ? 'Lines match?' : sentence(LANDMARK_LABELS[active]);
+  const quality = !homography ? `${taps.length}/4 points` : homography.quality === 'FULL' ? `${taps.length} points · full perspective` : homography.quality === 'AFFINE' ? '3 points · add one more' : '2 points · low accuracy';
+  const qualityColor = !homography ? colors.faint : homography.quality === 'FULL' ? colors.made : colors.brand;
 
   const controls = (
-    <View style={{ gap: space.sm }}>
-      <Label>{confirming ? 'CHECK' : !ring ? 'STEP 1' : 'STEP 2'}</Label>
-      <Display size={32}>{step}</Display>
-      {!ring && <Mono size={12} tone="secondary">Tap the centre of the ring on the camera view.</Mono>}
+    <View style={{ gap: space.md }}>
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+        {[0, 1, 2].map((i) => (
+          <View key={i} style={[styles.stepDot, (confirming ? 2 : ring ? 1 : 0) >= i && { backgroundColor: colors.brand }]} />
+        ))}
+      </View>
+      <Display size={30}>{step}</Display>
       {ring && !confirming && (
         <>
-          <Mono size={12} tone="secondary">Pick a point you can see, then tap it on the camera view. 4 points is best.</Mono>
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
             {LANDMARKS.map((l) => {
               const done = taps.some((t) => t.landmark === l);
               const sel = l === active;
               return (
-                <Pressable key={l} onPress={() => setActive(l)} accessibilityRole="radio" accessibilityState={{ selected: sel }} style={[styles.chip, sel && { backgroundColor: colors.white }, done && !sel && { borderColor: colors.white }]}>
-                  <Mono size={11} tone={sel ? 'inverse' : done ? 'primary' : 'secondary'}>
-                    {done ? '✓ ' : ''}
+                <Pressable key={l} onPress={() => setActive(l)} accessibilityRole="radio" accessibilityState={{ selected: sel }} style={[styles.chip, done && styles.chipDone, sel && styles.chipOn]}>
+                  {done && !sel ? <Icon name="check" size={12} color={colors.made} /> : null}
+                  <Body size={12} weight="medium" color={sel ? '#FFFFFF' : done ? colors.text : colors.muted}>
                     {SHORT[l]}
-                  </Mono>
+                  </Body>
                 </Pressable>
               );
             })}
           </View>
-          <Mono size={12}>{qualityText}</Mono>
+          <Body size={13} weight="medium" color={qualityColor}>
+            {quality}
+          </Body>
         </>
       )}
       {confirming && homography && (
-        <Mono size={12} tone="secondary">
-          The white lines are where we think the 3pt line and lane are. Fit error {homography.errorM.toFixed(2)}m.
-        </Mono>
+        <Body size={13} tone="muted">
+          {`Fit ±${homography.errorM.toFixed(2)}m`}
+        </Body>
       )}
-      <View style={{ gap: space.sm, marginTop: space.sm }}>
+      <View style={{ gap: space.sm }}>
         {!confirming ? (
-          <Button label="CHECK LINES" disabled={!homography} onPress={() => setConfirming(true)} />
+          <Button label="Check lines" disabled={!homography} onPress={() => setConfirming(true)} />
         ) : (
           <>
-            <Button label="LINES UP · START" onPress={save} />
-            <Button label="ADJUST POINTS" variant="secondary" onPress={() => setConfirming(false)} />
+            <Button label="Start" onPress={save} />
+            <Button label="Adjust" variant="secondary" onPress={() => setConfirming(false)} />
           </>
         )}
         <Button
-          label="START OVER"
+          label="Reset"
           variant="ghost"
           onPress={() => {
             setRing(null);
@@ -162,7 +173,7 @@ export default function Calibrate() {
         />
         {!CAMERA_SUPPORTED && (
           <Button
-            label="USE MANUAL TRACKING"
+            label="Use manual"
             variant="secondary"
             onPress={() => {
               update({ autoTrack: false });
@@ -175,20 +186,16 @@ export default function Calibrate() {
   );
 
   return (
-    <View style={{ flex: 1, backgroundColor: colors.black, paddingTop: insets.top, flexDirection: landscape ? 'row' : 'column' }}>
-      <View>
-        <View style={[styles.topbar, { width: stageWidth }]}>
-          <Pressable onPress={() => router.back()} hitSlop={12} accessibilityLabel="Back">
-            <Icon name="back" />
-          </Pressable>
-          <Label>CALIBRATE</Label>
-          <View style={{ width: 24 }} />
+    <View style={{ flex: 1, backgroundColor: colors.bg, paddingTop: insets.top, flexDirection: landscape ? 'row' : 'column' }}>
+      <View style={{ alignItems: 'center' }}>
+        <View style={[styles.topbar, { width: landscape ? stageWidth : '100%' }]}>
+          <NavBar title="Calibrate" onBack={() => router.back()} />
         </View>
         <CameraStage active detect={false} style={{ width: stageWidth, height: stageH }}>
           <Pressable style={StyleSheet.absoluteFill} onPress={onTap} accessibilityLabel="Camera view. Tap to place a point.">
             <Svg width={stageWidth} height={stageH}>
               {overlay && (
-                <G stroke={colors.white} strokeWidth={2} fill="none" opacity={confirming ? 1 : 0.6}>
+                <G stroke={colors.brand} strokeWidth={2.5} fill="none" opacity={confirming ? 1 : 0.7}>
                   <Path d={overlay.arc} />
                   <Path d={overlay.lane} />
                   <Line x1={overlay.base[0].x} y1={overlay.base[0].y} x2={overlay.base[1].x} y2={overlay.base[1].y} />
@@ -196,15 +203,15 @@ export default function Calibrate() {
               )}
               {ring && (
                 <G>
-                  <Circle cx={ring.x * stageWidth} cy={ring.y * stageH} r={12} stroke={colors.white} strokeWidth={2} fill="none" />
-                  <Circle cx={ring.x * stageWidth} cy={ring.y * stageH} r={2} fill={colors.white} />
+                  <Circle cx={ring.x * stageWidth} cy={ring.y * stageH} r={12} stroke={colors.brand} strokeWidth={2.5} fill="none" />
+                  <Circle cx={ring.x * stageWidth} cy={ring.y * stageH} r={2.5} fill={colors.brand} />
                 </G>
               )}
               {taps.map((t, i) => (
                 <G key={t.landmark}>
-                  <Line x1={t.image.x * stageWidth - 10} y1={t.image.y * stageH} x2={t.image.x * stageWidth + 10} y2={t.image.y * stageH} stroke={colors.white} strokeWidth={2} />
-                  <Line x1={t.image.x * stageWidth} y1={t.image.y * stageH - 10} x2={t.image.x * stageWidth} y2={t.image.y * stageH + 10} stroke={colors.white} strokeWidth={2} />
-                  <SvgText x={t.image.x * stageWidth + 8} y={t.image.y * stageH - 8} fill={colors.white} fontSize={11} fontFamily={fonts.mono}>
+                  <Line x1={t.image.x * stageWidth - 10} y1={t.image.y * stageH} x2={t.image.x * stageWidth + 10} y2={t.image.y * stageH} stroke={colors.made} strokeWidth={2} />
+                  <Line x1={t.image.x * stageWidth} y1={t.image.y * stageH - 10} x2={t.image.x * stageWidth} y2={t.image.y * stageH + 10} stroke={colors.made} strokeWidth={2} />
+                  <SvgText x={t.image.x * stageWidth + 8} y={t.image.y * stageH - 8} fill={colors.made} fontSize={12} fontFamily={fonts.textBold}>
                     {i + 1}
                   </SvgText>
                 </G>
@@ -221,6 +228,9 @@ export default function Calibrate() {
 }
 
 const styles = StyleSheet.create({
-  topbar: { height: 44, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: space.md },
-  chip: { borderWidth: 1, borderColor: colors.line, paddingHorizontal: 8, paddingVertical: 6 },
+  topbar: { paddingHorizontal: space.md, marginBottom: -space.md },
+  chip: { flexDirection: 'row', alignItems: 'center', gap: 4, borderRadius: 999, borderWidth: 1, borderColor: colors.line, backgroundColor: colors.surface, paddingHorizontal: 10, paddingVertical: 6 },
+  chipDone: { borderColor: colors.made },
+  chipOn: { backgroundColor: colors.brand, borderColor: colors.brand },
+  stepDot: { width: 26, height: 4, borderRadius: 2, backgroundColor: colors.lineStrong },
 });

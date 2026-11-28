@@ -7,7 +7,7 @@ import { StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
 import { Camera, useCameraDevice, useCameraPermission, useFrameOutput } from 'react-native-vision-camera';
 import { useTensorflowModel } from 'react-native-fast-tflite';
 import { scheduleOnRN } from 'react-native-worklets';
-import { Button, colors, Mono, space } from '@/design';
+import { Button, colors, Body, space } from '@/design';
 import { useLatest } from '@/state/useLatest';
 import { DETECTOR_SOURCE } from './model';
 import { letterboxInto } from './preprocess';
@@ -86,15 +86,15 @@ export function CameraStage({ active, detect = true, onDetections, onStatus, sty
   if (!hasPermission) {
     return (
       <View style={[styles.stage, style, styles.center]}>
-        <Mono align="center" style={{ marginBottom: space.md }}>
-          CAMERA ACCESS IS NEEDED TO TRACK SHOTS.
-        </Mono>
+        <Body align="center" style={{ marginBottom: space.md }}>
+          Camera access needed
+        </Body>
         {canRequestPermission ? (
-          <Button label="ALLOW CAMERA" onPress={() => requestPermission()} />
+          <Button label="Allow camera" onPress={() => requestPermission()} />
         ) : (
-          <Mono tone="secondary" align="center">
-            Turn on camera access for RUNBACK in Settings.
-          </Mono>
+          <Body tone="muted" align="center">
+            Turn it on in Settings
+          </Body>
         )}
       </View>
     );
@@ -102,7 +102,7 @@ export function CameraStage({ active, detect = true, onDetections, onStatus, sty
   if (!device) {
     return (
       <View style={[styles.stage, style, styles.center]}>
-        <Mono>NO BACK CAMERA FOUND</Mono>
+        <Body>No back camera</Body>
       </View>
     );
   }
@@ -115,6 +115,6 @@ export function CameraStage({ active, detect = true, onDetections, onStatus, sty
 }
 
 const styles = StyleSheet.create({
-  stage: { backgroundColor: colors.black, overflow: 'hidden' },
+  stage: { backgroundColor: colors.bg, overflow: 'hidden' },
   center: { alignItems: 'center', justifyContent: 'center', padding: space.lg },
 });

@@ -130,7 +130,7 @@ describe('drills', () => {
     expect(s.spotIndex).toBe(1);
     for (let i = 0; i < 6; i++) s = applyShot(cfg, FIBA, s, true);
     expect(s.complete).toBe(true);
-    expect(drillProgressLine(cfg, FIBA, initDrill(cfg, FIBA), 0)).toBe('SPOT 1/7 · LEFT CORNER · 0/1 MADE');
+    expect(drillProgressLine(cfg, FIBA, initDrill(cfg, FIBA), 0)).toBe('Spot 1/7 · Left corner · 0/1 made');
   });
 
   it('ladder steps back on makes and stops at max', () => {
@@ -153,7 +153,7 @@ describe('drills', () => {
     const s = initDrill(timed, FIBA);
     expect(checkTime(timed, s, 59_000).complete).toBe(false);
     expect(checkTime(timed, s, 60_000).complete).toBe(true);
-    expect(drillProgressLine(timed, FIBA, s, 15_500)).toBe('0:45 LEFT');
+    expect(drillProgressLine(timed, FIBA, s, 15_500)).toBe('0:45 left');
   });
 
   it('replay gives the same state as live application (used after edits)', () => {

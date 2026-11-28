@@ -1,29 +1,41 @@
-import { Text as RNText, type TextProps, type TextStyle, StyleSheet } from 'react-native';
-import { colors, fonts, tracking, type } from './tokens';
+import { Text as RNText, type TextProps, type TextStyle } from 'react-native';
+import { colors, fonts, type } from './tokens';
 
-type Tone = 'primary' | 'secondary' | 'inverse' | 'disabled';
+type Tone = 'primary' | 'muted' | 'faint' | 'inverse' | 'brand' | 'made' | 'miss';
 
 const toneColor: Record<Tone, string> = {
-  primary: colors.white,
-  secondary: colors.secondary,
-  inverse: colors.black,
-  disabled: colors.disabled,
+  primary: colors.text,
+  muted: colors.muted,
+  faint: colors.faint,
+  inverse: colors.bg,
+  brand: colors.brand,
+  made: colors.made,
+  miss: colors.miss,
 };
 
 interface Props extends TextProps {
   size?: number;
   tone?: Tone;
+  color?: string;
   align?: TextStyle['textAlign'];
 }
 
-/** Bebas Neue, all caps. Headings, scoreboard digits, hero stats. */
-export function Display({ size = type.heading, tone = 'primary', align, style, children, ...rest }: Props) {
+/** Condensed extra-bold display face. Headlines, scoreboard numbers. Uppercase. */
+export function Display({ size = type.heading, tone = 'primary', color, align, style, children, semi, ...rest }: Props & { semi?: boolean }) {
   return (
     <RNText
       {...rest}
       style={[
-        styles.display,
-        { fontSize: size, lineHeight: size * 0.95, color: toneColor[tone], textAlign: align, letterSpacing: size > 48 ? tracking.display : 0.5 },
+        {
+          fontFamily: semi ? fonts.displaySemi : fonts.display,
+          fontSize: size,
+          lineHeight: Math.round(size * 1.02),
+          color: color ?? toneColor[tone],
+          textAlign: align,
+          letterSpacing: size >= 48 ? -0.5 : 0.2,
+          includeFontPadding: false,
+          fontVariant: ['tabular-nums'],
+        },
         style,
       ]}
     >
@@ -32,26 +44,17 @@ export function Display({ size = type.heading, tone = 'primary', align, style, c
   );
 }
 
-/** DM Mono. Stats, tables, labels, timestamps. */
-export function Mono({ size = type.body, tone = 'primary', align, style, weight = 'regular', ...rest }: Props & { weight?: 'light' | 'regular' | 'medium' }) {
-  const family = weight === 'light' ? fonts.monoLight : weight === 'medium' ? fonts.monoMedium : fonts.mono;
-  return (
-    <RNText
-      {...rest}
-      style={[{ fontFamily: family, fontSize: size, lineHeight: Math.round(size * 1.45), color: toneColor[tone], textAlign: align }, style]}
-    />
-  );
+/** Body text. Sentence case. */
+export function Body({ size = type.body, tone = 'primary', color, align, style, weight = 'regular', ...rest }: Props & { weight?: 'regular' | 'medium' | 'bold' }) {
+  const family = weight === 'bold' ? fonts.textBold : weight === 'medium' ? fonts.textMedium : fonts.text;
+  return <RNText {...rest} style={[{ fontFamily: family, fontSize: size, lineHeight: Math.round(size * 1.4), color: color ?? toneColor[tone], textAlign: align, fontVariant: ['tabular-nums'] }, style]} />;
 }
 
-/** Small all-caps mono label, e.g. column headers and section kickers. */
-export function Label({ tone = 'secondary', style, children, ...rest }: Props) {
+/** Small uppercase label: section kickers, column headers. */
+export function Label({ tone = 'muted', style, children, size = type.micro, ...rest }: Props) {
   return (
-    <Mono size={type.small} tone={tone} style={[{ letterSpacing: tracking.label }, style]} {...rest}>
+    <Body size={size} tone={tone} weight="medium" style={[{ letterSpacing: 1.1 }, style]} {...rest}>
       {typeof children === 'string' ? children.toUpperCase() : children}
-    </Mono>
+    </Body>
   );
 }
-
-const styles = StyleSheet.create({
-  display: { fontFamily: fonts.display, includeFontPadding: false },
-});

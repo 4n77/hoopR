@@ -2,10 +2,10 @@
 import Svg, { Circle, Line, Path, Polyline, Rect } from 'react-native-svg';
 import { colors, strokes } from './tokens';
 
-export type IconName = 'games' | 'shoot' | 'roster' | 'me' | 'plus' | 'close' | 'back' | 'pause' | 'play' | 'stop' | 'camera' | 'upload' | 'record' | 'undo' | 'mic' | 'speaker' | 'share' | 'trash' | 'chevron' | 'check' | 'warning' | 'target';
+export type IconName = 'games' | 'shoot' | 'roster' | 'me' | 'plus' | 'minus' | 'clock' | 'stairs' | 'route' | 'spots' | 'sliders' | 'flame' | 'line' | 'close' | 'back' | 'pause' | 'play' | 'stop' | 'camera' | 'upload' | 'record' | 'undo' | 'mic' | 'speaker' | 'share' | 'trash' | 'chevron' | 'check' | 'warning' | 'target';
 
-export function Icon({ name, size = 24, color = colors.white }: { name: IconName; size?: number; color?: string }) {
-  const p = { stroke: color, strokeWidth: strokes.icon, fill: 'none', strokeLinecap: 'square' as const, strokeLinejoin: 'miter' as const };
+export function Icon({ name, size = 24, color = colors.text }: { name: IconName; size?: number; color?: string }) {
+  const p = { stroke: color, strokeWidth: strokes.icon, fill: 'none', strokeLinecap: 'round' as const, strokeLinejoin: 'round' as const };
   return (
     <Svg width={size} height={size} viewBox="0 0 24 24">
       {render(name, p)}
@@ -55,6 +55,50 @@ function render(name: IconName, p: Record<string, unknown>) {
           <Line x1={4} y1={12} x2={20} y2={12} {...p} />
         </>
       );
+    case 'minus':
+      return <Line x1={5} y1={12} x2={19} y2={12} {...p} />;
+    case 'clock':
+      return (
+        <>
+          <Circle cx={12} cy={13} r={8} {...p} />
+          <Polyline points="12,9 12,13 15,15" {...p} />
+          <Line x1={9} y1={2.5} x2={15} y2={2.5} {...p} />
+        </>
+      );
+    case 'stairs':
+      return <Polyline points="3,20 8,20 8,15 13,15 13,10 18,10 18,5 21,5" {...p} />;
+    case 'route':
+      return (
+        <>
+          <Circle cx={5} cy={18} r={2} {...p} />
+          <Circle cx={19} cy={6} r={2} {...p} />
+          <Path d="M7 18 H14 C17 18 17 13 14 13 H10 C7 13 7 6 10 6 H17" {...p} />
+        </>
+      );
+    case 'spots':
+      return (
+        <>
+          <Circle cx={4} cy={8} r={1.6} {...p} />
+          <Circle cx={7.5} cy={15} r={1.6} {...p} />
+          <Circle cx={12} cy={18.5} r={1.6} {...p} />
+          <Circle cx={16.5} cy={15} r={1.6} {...p} />
+          <Circle cx={20} cy={8} r={1.6} {...p} />
+          <Circle cx={12} cy={5} r={2} {...p} />
+        </>
+      );
+    case 'sliders':
+      return (
+        <>
+          <Line x1={4} y1={7} x2={20} y2={7} {...p} />
+          <Line x1={4} y1={17} x2={20} y2={17} {...p} />
+          <Circle cx={9} cy={7} r={2.2} {...p} />
+          <Circle cx={15} cy={17} r={2.2} {...p} />
+        </>
+      );
+    case 'flame':
+      return <Path d="M12 21 C7.5 21 5 18 5 14.5 C5 10.5 8.5 8.5 9 4.5 C11.5 6 12.5 8 12.5 10 C13.5 9 14 8 14 7 C17 9 19 11.5 19 14.5 C19 18 16.5 21 12 21 Z" {...p} />;
+    case 'line':
+      return <Polyline points="3,17 9,11 13,14 21,6" {...p} />;
     case 'close':
       return (
         <>

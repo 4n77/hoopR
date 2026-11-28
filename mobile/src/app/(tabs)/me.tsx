@@ -1,7 +1,7 @@
 import { useState } from 'react';
-import { View } from 'react-native';
+import { Pressable, View } from 'react-native';
 import { router } from 'expo-router';
-import { Button, Card, Display, Divider, Header, ListRow, Mono, Screen, SectionTitle, Segmented, space, Toggle } from '@/design';
+import { Body, Button, Card, colors, Display, Header, Icon, Label, ListRow, radius, Screen, SectionTitle, Segmented, space, Toggle } from '@/design';
 import { displayName } from '@/domain/player';
 import { store } from '@/data/store';
 import { useApp } from '@/state/app';
@@ -18,49 +18,60 @@ export default function MeTab() {
 
   return (
     <Screen>
-      <Header kicker="PROFILE AND SETTINGS" title="ME" />
-      {me ? (
-        <Card style={{ flexDirection: 'row', alignItems: 'center', gap: space.md }}>
-          <Avatar player={me} size={64} />
+      <Header title="Me" />
+      <Pressable onPress={() => router.push(me ? `/player/${me.id}` : '/player/edit?me=1')} style={({ pressed }) => pressed && { opacity: 0.8 }}>
+        <Card tone="raised" style={{ flexDirection: 'row', alignItems: 'center', gap: space.md }}>
+          {me ? (
+            <Avatar player={me} size={56} />
+          ) : (
+            <View style={{ width: 56, height: 56, borderRadius: 28, backgroundColor: colors.brandSoft, alignItems: 'center', justifyContent: 'center' }}>
+              <Icon name="plus" color={colors.brand} />
+            </View>
+          )}
           <View style={{ flex: 1 }}>
-            <Display size={36}>{displayName(me)}</Display>
-            <Mono size={12} tone="secondary" onPress={() => router.push(`/player/${me.id}`)}>
-              VIEW CAREER →
-            </Mono>
+            <Display size={28}>{me ? displayName(me) : 'Create your profile'}</Display>
+            <Body size={13} tone="muted">
+              {me ? 'View career' : 'Track your own stats'}
+            </Body>
           </View>
+          <Icon name="chevron" size={16} color={colors.faint} />
         </Card>
-      ) : (
-        <Button label="CREATE MY PROFILE" onPress={() => router.push('/player/edit?me=1')} />
-      )}
+      </Pressable>
 
-      <SectionTitle>UNITS</SectionTitle>
-      <Segmented options={['m', 'ft'] as const} labels={{ m: 'METRES', ft: 'FEET' }} value={settings.unit} onChange={(unit) => update({ unit })} />
+      <SectionTitle>Preferences</SectionTitle>
+      <View style={{ flexDirection: 'row', gap: space.sm }}>
+        <View style={{ flex: 1, gap: 6 }}>
+          <Label>Units</Label>
+          <Segmented options={['m', 'ft'] as const} labels={{ m: 'Metres', ft: 'Feet' }} value={settings.unit} onChange={(unit) => update({ unit })} />
+        </View>
+        <View style={{ flex: 1, gap: 6 }}>
+          <Label>Court</Label>
+          <Segmented options={['FIBA', 'NBA'] as const} value={settings.defaultCourt} onChange={(defaultCourt) => update({ defaultCourt })} />
+        </View>
+      </View>
+      <Card style={{ marginTop: space.md, paddingVertical: 0 }}>
+        <Toggle label="Voice callouts" value={settings.voiceCallouts} onChange={(voiceCallouts) => update({ voiceCallouts })} />
+        <Toggle label="Voice commands" value={settings.voiceCommands} onChange={(voiceCommands) => update({ voiceCommands })} />
+        <Toggle label="Full-screen camera" value={settings.hudLayout === 'FULL'} onChange={(v) => update({ hudLayout: v ? 'FULL' : 'CORNER' })} />
+      </Card>
 
-      <SectionTitle>COURT</SectionTitle>
-      <Segmented options={['FIBA', 'NBA'] as const} value={settings.defaultCourt} onChange={(defaultCourt) => update({ defaultCourt })} />
-
-      <SectionTitle>SHOOTING</SectionTitle>
-      <Divider />
-      <Toggle label="Voice callouts" detail='"Make. 6.8 metres. 4 in a row."' value={settings.voiceCallouts} onChange={(voiceCallouts) => update({ voiceCallouts })} />
-      <Toggle label="Voice commands" detail='Say "end session", "pause", "resume", "undo". In manual mode, "make" / "miss".' value={settings.voiceCommands} onChange={(voiceCommands) => update({ voiceCommands })} />
-      <Toggle label="Full-screen camera in HUD" detail="Off: camera sits small in a corner." value={settings.hudLayout === 'FULL'} onChange={(v) => update({ hudLayout: v ? 'FULL' : 'CORNER' })} />
-
-      <SectionTitle>PRIVACY AND DATA</SectionTitle>
-      <Divider />
-      <ListRow title="How RUNBACK handles your data" detail="Plain-language privacy" onPress={() => router.push('/privacy')} />
-      <Toggle label="Blur guests in exported clips" detail="Faces of unknown / guest players are blurred." value={settings.blurGuestFaces} onChange={(blurGuestFaces) => update({ blurGuestFaces })} />
-      <Toggle label="Delete raw game video after processing" detail="Stats are kept. Clips and focus mode need the video." value={settings.autoDeleteRawVideo} onChange={(autoDeleteRawVideo) => update({ autoDeleteRawVideo })} />
-      <Toggle label="Use my corrections to improve tracking" detail="Off by default. Only event corrections, never face data." value={settings.shareCorrections} onChange={(shareCorrections) => update({ shareCorrections })} />
+      <SectionTitle>Privacy</SectionTitle>
+      <Card style={{ paddingVertical: 0 }}>
+        <Toggle label="Blur guests in exports" value={settings.blurGuestFaces} onChange={(blurGuestFaces) => update({ blurGuestFaces })} />
+        <Toggle label="Delete game video after processing" value={settings.autoDeleteRawVideo} onChange={(autoDeleteRawVideo) => update({ autoDeleteRawVideo })} />
+        <Toggle label="Share corrections to improve tracking" value={settings.shareCorrections} onChange={(shareCorrections) => update({ shareCorrections })} />
+        <ListRow title="Privacy policy" onPress={() => router.push('/privacy')} />
+      </Card>
 
       <View style={{ marginTop: space.xl }}>
         {!erase ? (
-          <Button label="ERASE ALL DATA ON THIS PHONE" variant="secondary" onPress={() => setErase(true)} />
+          <Button label="Erase all data" variant="ghost" onPress={() => setErase(true)} />
         ) : (
-          <Card style={{ gap: space.sm }}>
-            <Display size={28}>ERASE EVERYTHING?</Display>
-            <Mono size={12} tone="secondary">Every session, shot, profile and setting on this phone. This can’t be undone.</Mono>
+          <Card style={{ gap: space.sm, borderColor: colors.miss, borderRadius: radius.lg }}>
+            <Display size={24}>Erase everything on this device?</Display>
             <Button
-              label="ERASE"
+              label="Erase"
+              variant="danger"
               onPress={async () => {
                 await store.eraseAll();
                 await init();
@@ -69,13 +80,13 @@ export default function MeTab() {
                 setErase(false);
               }}
             />
-            <Button label="CANCEL" variant="ghost" onPress={() => setErase(false)} />
+            <Button label="Cancel" variant="ghost" onPress={() => setErase(false)} />
           </Card>
         )}
       </View>
-      <Mono size={11} tone="secondary" style={{ marginTop: space.lg }}>
-        RUNBACK 0.1.0
-      </Mono>
+      <Body size={11} tone="faint" align="center" style={{ marginTop: space.lg }}>
+        Runback 0.1.0
+      </Body>
     </Screen>
   );
 }

@@ -1,12 +1,12 @@
-import { Pressable, StyleSheet, View, type ViewStyle, type StyleProp } from 'react-native';
+import { Pressable, StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
 import * as Haptics from 'expo-haptics';
 import { Display } from './Text';
-import { colors, space } from './tokens';
+import { colors, radius, space } from './tokens';
 
 interface Props {
   label: string;
   onPress?: () => void;
-  variant?: 'primary' | 'secondary' | 'ghost';
+  variant?: 'primary' | 'secondary' | 'ghost' | 'danger';
   disabled?: boolean;
   size?: 'md' | 'lg' | 'xl';
   style?: StyleProp<ViewStyle>;
@@ -14,15 +14,12 @@ interface Props {
   accessibilityHint?: string;
 }
 
-/** Primary is solid white and inverts on press; secondary/ghost fill white on press. */
-function isFilled(variant: Props['variant'], pressed: boolean) {
-  return variant === 'primary' ? !pressed : pressed;
-}
+const heights = { md: 50, lg: 60, xl: 76 };
+const fontSizes = { md: 20, lg: 24, xl: 32 };
 
-const heights = { md: 52, lg: 64, xl: 96 };
-const fontSizes = { md: 22, lg: 28, xl: 44 };
+const bg = { primary: colors.brand, secondary: colors.raised, ghost: 'transparent', danger: colors.missSoft };
+const fg = { primary: '#FFFFFF', secondary: colors.text, ghost: colors.muted, danger: colors.miss };
 
-/** Full-width rectangle. Solid white = primary, white outline = secondary. */
 export function Button({ label, onPress, variant = 'primary', disabled, size = 'md', style, left, accessibilityHint }: Props) {
   return (
     <Pressable
@@ -35,33 +32,24 @@ export function Button({ label, onPress, variant = 'primary', disabled, size = '
         Haptics.selectionAsync().catch(() => {});
         onPress?.();
       }}
-      style={({ pressed }) => {
-        const filled = !disabled && isFilled(variant, pressed);
-        return [
-          styles.base,
-          {
-            height: heights[size],
-            borderWidth: variant === 'ghost' ? 0 : 1,
-            borderColor: disabled ? colors.disabled : colors.white,
-            backgroundColor: filled ? colors.white : 'transparent',
-          },
-          style,
-        ];
-      }}
+      style={({ pressed }) => [
+        styles.base,
+        { height: heights[size], backgroundColor: disabled ? colors.raised : bg[variant], opacity: pressed ? 0.75 : 1, transform: [{ scale: pressed ? 0.985 : 1 }] },
+        variant === 'secondary' && { borderWidth: 1, borderColor: colors.lineStrong },
+        style,
+      ]}
     >
-      {({ pressed }) => (
-        <View style={styles.row}>
-          {left}
-          <Display size={fontSizes[size]} tone={disabled ? 'disabled' : isFilled(variant, pressed) ? 'inverse' : 'primary'}>
-            {label}
-          </Display>
-        </View>
-      )}
+      <View style={styles.row}>
+        {left}
+        <Display size={fontSizes[size]} color={disabled ? colors.faint : fg[variant]}>
+          {label}
+        </Display>
+      </View>
     </Pressable>
   );
 }
 
 const styles = StyleSheet.create({
-  base: { width: '100%', alignItems: 'center', justifyContent: 'center', paddingHorizontal: space.md },
+  base: { width: '100%', alignItems: 'center', justifyContent: 'center', paddingHorizontal: space.md, borderRadius: radius.md },
   row: { flexDirection: 'row', alignItems: 'center', gap: space.sm },
 });

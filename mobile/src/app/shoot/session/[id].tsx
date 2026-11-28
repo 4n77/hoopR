@@ -1,10 +1,9 @@
-/** Session summary (section 6.5). Every number is derived from the shot list, so edits flow through. */
 import { useMemo, useRef, useState } from 'react';
-import { Platform, Pressable, View, useWindowDimensions } from 'react-native';
+import { Platform, Pressable, StyleSheet, View, useWindowDimensions } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
 import { captureRef } from 'react-native-view-shot';
 import * as Sharing from 'expo-sharing';
-import { Button, Card, colors, CountUp, Display, Divider, HalfCourt, Icon, Label, Mono, OXMark, Screen, SectionTitle, SessionString, space, Table } from '@/design';
+import { Body, Button, Card, colors, CountUp, Display, heatColors, Icon, Label, NavBar, OXMark, pctColor, radius, Screen, SectionTitle, SessionString, ShotChartCard, space, Table } from '@/design';
 import { courtFor } from '@/domain/court';
 import { drillTitle } from '@/domain/shooting/drills';
 import { summarise } from '@/domain/shooting/summary';
@@ -17,10 +16,11 @@ import { useShootingSession } from '@/state/hooks';
 import { deleteShot, flipShot } from '@/state/savedSessions';
 import { ShareCard } from '@/features/shoot/ShareCard';
 
+const title = (s: string) => s.charAt(0) + s.slice(1).toLowerCase();
+
 export default function SessionSummaryScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const loaded = useShootingSession(id);
-  // Local edits win until the store reloads the same session.
   const [edited, setData] = useState<SessionWithShots | null>(null);
   const data = edited && edited.session.id === id ? edited : loaded;
   const players = useApp((s) => s.players);
@@ -29,15 +29,18 @@ export default function SessionSummaryScreen() {
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [shareMsg, setShareMsg] = useState<string | null>(null);
   const cardRef = useRef<React.ComponentRef<typeof View>>(null);
-
   const summary = useMemo(() => (data ? summarise(data.shots) : null), [data]);
+
+  const back = () => (router.canGoBack() ? router.back() : router.replace('/(tabs)/shoot'));
 
   if (data === undefined) return <Screen>{null}</Screen>;
   if (!data || !summary) {
     return (
       <Screen>
-        <Display size={40}>SESSION NOT FOUND</Display>
-        <Button label="BACK" variant="secondary" onPress={() => router.back()} />
+        <NavBar onBack={back} />
+        <Display size={32} tone="muted">
+          Session not found
+        </Display>
       </Screen>
     );
   }
@@ -47,7 +50,8 @@ export default function SessionSummaryScreen() {
   const unit = session.unit;
   const player = players.find((p) => p.id === session.playerId);
   const sel = shots.find((s) => s.id === selected) ?? null;
-  const dist = (m: number | null) => formatDistance(m, unit).toUpperCase();
+  const dist = (m: number | null) => formatDistance(m, unit);
+  const usedZones = summary.zones.filter((z) => z.attempts > 0);
 
   const share = async () => {
     try {
@@ -63,7 +67,7 @@ export default function SessionSummaryScreen() {
       }
       setShareMsg(null);
     } catch (e) {
-      setShareMsg(`COULD NOT CREATE IMAGE: ${String((e as Error)?.message ?? e)}`);
+      setShareMsg(`Couldn’t create the image: ${String((e as Error)?.message ?? e)}`);
     }
   };
 
@@ -75,46 +79,65 @@ export default function SessionSummaryScreen() {
 
   return (
     <Screen>
-      <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: space.lg }}>
-        <Pressable onPress={() => (router.canGoBack() ? router.back() : router.replace('/(tabs)/shoot'))} hitSlop={12} accessibilityLabel="Back">
-          <Icon name="back" />
-        </Pressable>
-        <Label>{new Date(session.startedAt).toLocaleString(undefined, { weekday: 'short', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' }).toUpperCase()}</Label>
-        <Pressable onPress={share} hitSlop={12} accessibilityLabel="Share as image">
-          <Icon name="share" />
-        </Pressable>
-      </View>
+      <NavBar
+        onBack={back}
+        title={new Date(session.startedAt).toLocaleDateString(undefined, { weekday: 'short', day: 'numeric', month: 'short' })}
+        right={
+          <Pressable onPress={share} hitSlop={10} accessibilityLabel="Share">
+            <Icon name="share" size={18} />
+          </Pressable>
+        }
+      />
 
-      <Label>
-        {drillTitle(session.drill)}
-        {player ? ` · ${(player.nickname || player.name).toUpperCase()}` : ''}
-        {session.completed ? ' · COMPLETE' : ''}
-      </Label>
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+        <Body weight="bold" tone="brand">
+          {drillTitle(session.drill)}
+        </Body>
+        {player ? <Body tone="muted">· {player.nickname || player.name}</Body> : null}
+        {session.completed ? (
+          <View style={styles.badge}>
+            <Body size={11} weight="bold" color={colors.made}>
+              Complete
+            </Body>
+          </View>
+        ) : null}
+      </View>
       <FinalLine made={summary.made} attempts={summary.attempts} pct={summary.pct} />
 
-      <SectionTitle right={<Mono size={12} tone="secondary">TAP A MARK</Mono>}>SHOT CHART</SectionTitle>
-      <HalfCourt court={court} shots={shots.filter((s) => s.location).map((s) => ({ id: s.id, x: s.location!.courtX, y: s.location!.courtY, made: s.made }))} highlightId={selected} onPressShot={(sid) => setSelected(sid === selected ? null : sid)} />
+      <View style={styles.tiles}>
+        <Tile label="Longest" value={dist(summary.longestMakeM)} />
+        <Tile label="Avg dist" value={dist(summary.avgDistanceM)} />
+        <Tile label="Streak" value={String(summary.longestStreak)} />
+        <Tile label="Time" value={formatClock(session.durationMs)} />
+      </View>
+
+      <SectionTitle>Shot chart</SectionTitle>
+      <ShotChartCard
+        court={court}
+        shots={shots.filter((s) => s.location).map((s) => ({ id: s.id, x: s.location!.courtX, y: s.location!.courtY, made: s.made }))}
+        highlightId={selected}
+        onPressShot={(sid) => setSelected(sid === selected ? null : sid)}
+      />
       {shots.some((s) => !s.location) && (
-        <Mono size={12} tone="secondary" style={{ marginTop: space.xs }}>
-          {shots.filter((s) => !s.location).length} SHOT(S) WITHOUT A LOCATION ARE COUNTED BUT NOT PLOTTED.
-        </Mono>
+        <Body size={12} tone="faint" style={{ marginTop: space.xs }}>
+          {shots.filter((s) => !s.location).length} without a spot
+        </Body>
       )}
 
       {sel && (
         <Card style={{ marginTop: space.sm, gap: space.sm }}>
-          <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.md }}>
-            <OXMark made={sel.made} size={28} strokeWidth={3} />
-            <Display size={32}>{`SHOT ${sel.seq} · ${dist(sel.location?.distanceM ?? null)}`}</Display>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.sm }}>
+            <OXMark made={sel.made} size={24} strokeWidth={3} />
+            <Display size={26}>{`Shot ${sel.seq} · ${dist(sel.location?.distanceM ?? null)}`}</Display>
           </View>
-          <Mono size={12} tone="secondary">
-            {sel.location ? `${DISTANCE_ZONE_LABELS[sel.location.zone]} · ${ANGLE_ZONE_LABELS[sel.location.angleZone]}` : 'NO LOCATION'} · {sel.source === 'AUTO' ? `CAMERA ${Math.round(sel.confidence * 100)}%` : 'MANUAL'}
-            {sel.edited ? ' · EDITED' : ''}
-          </Mono>
+          <Body size={13} tone="muted">
+            {[sel.location ? `${title(DISTANCE_ZONE_LABELS[sel.location.zone])} · ${title(ANGLE_ZONE_LABELS[sel.location.angleZone])}` : null, sel.source === 'AUTO' ? `Camera ${Math.round(sel.confidence * 100)}%` : 'Manual', sel.edited ? 'Edited' : null].filter(Boolean).join(' · ')}
+          </Body>
           <View style={{ flexDirection: 'row', gap: space.sm }}>
-            <Button label={sel.made ? 'MARK MISSED' : 'MARK MADE'} variant="secondary" style={{ flex: 1, width: undefined }} onPress={async () => setData(await flipShot(data, sel.id))} />
+            <Button label={sel.made ? 'Mark missed' : 'Mark made'} variant="secondary" style={{ flex: 1, width: undefined }} onPress={async () => setData(await flipShot(data, sel.id))} />
             <Button
-              label="DELETE SHOT"
-              variant="secondary"
+              label="Delete"
+              variant="danger"
               style={{ flex: 1, width: undefined }}
               onPress={async () => {
                 setSelected(null);
@@ -125,71 +148,82 @@ export default function SessionSummaryScreen() {
         </Card>
       )}
 
-      <SectionTitle>BY ZONE</SectionTitle>
-      <Table columns={['ZONE', 'FGM', 'FGA', '%']} rows={summary.zones.map((z) => [z.label, z.made, z.attempts, formatPct(z.pct)])} />
+      {(summary.hot || summary.cold) && (
+        <View style={{ flexDirection: 'row', gap: space.sm, marginTop: space.lg }}>
+          <HotCold kind="hot" row={summary.hot} />
+          <HotCold kind="cold" row={summary.cold} />
+        </View>
+      )}
 
-      <SectionTitle>BY ANGLE</SectionTitle>
-      <Table columns={['ANGLE', 'FGM', 'FGA', '%']} rows={summary.angles.map((z) => [z.label, z.made, z.attempts, formatPct(z.pct)])} />
+      {usedZones.length > 0 && (
+        <>
+          <SectionTitle>By distance</SectionTitle>
+          <Table columns={['Zone', 'FGM', 'FGA', '%']} rows={usedZones.map((z) => [title(z.label), z.made, z.attempts, formatPct(z.pct)])} colorCol={{ index: 3, values: usedZones.map((z) => z.pct) }} />
+        </>
+      )}
 
-      <SectionTitle>HOT / COLD</SectionTitle>
-      <View style={{ flexDirection: 'row', gap: space.sm }}>
-        <Card inverted style={{ flex: 1 }}>
-          <Label tone="inverse">HOT</Label>
-          <Display size={28} tone="inverse">
-            {summary.hot?.label ?? '—'}
-          </Display>
-          <Mono tone="inverse">{summary.hot ? `${summary.hot.made}/${summary.hot.attempts} · ${formatPct(summary.hot.pct)}` : 'NEEDS 5+ SHOTS IN A ZONE'}</Mono>
-        </Card>
-        <Card style={{ flex: 1 }}>
-          <Label>COLD</Label>
-          <Display size={28}>{summary.cold?.label ?? '—'}</Display>
-          <Mono tone="secondary">{summary.cold ? `${summary.cold.made}/${summary.cold.attempts} · ${formatPct(summary.cold.pct)}` : '—'}</Mono>
-        </Card>
-      </View>
+      <SectionTitle>Session</SectionTitle>
+      <Card>
+        <SessionString shots={shots} size={15} />
+      </Card>
 
-      <SectionTitle>NUMBERS</SectionTitle>
-      <Divider />
-      <Row label="LONGEST MAKE" value={dist(summary.longestMakeM)} />
-      <Row label="AVERAGE DISTANCE" value={dist(summary.avgDistanceM)} />
-      <Row label="LONGEST STREAK" value={String(summary.longestStreak)} />
-      <Row label="3PT" value={`${summary.threes.made}/${summary.threes.attempts}`} />
-      <Row label="TIME" value={formatClock(session.durationMs)} />
-      {session.calibration && <Row label="CALIBRATION" value={`${session.calibration.quality} · ±${session.calibration.errorM.toFixed(2)}M`} />}
-
-      <SectionTitle>SESSION</SectionTitle>
-      <SessionString shots={shots} size={16} />
-
-      <SectionTitle>SHARE CARD</SectionTitle>
+      <SectionTitle>Share</SectionTitle>
       <ShareCard ref={cardRef} session={session} shots={shots} summary={summary} />
       <View style={{ gap: space.sm, marginTop: space.md }}>
-        <Button label="SHARE IMAGE" onPress={share} />
-        {shareMsg && <Mono size={12} tone="secondary">{shareMsg}</Mono>}
-        <Button label="DONE" variant="secondary" onPress={() => router.replace('/(tabs)/shoot')} />
-        <Button label={confirmDelete ? 'TAP AGAIN TO DELETE' : 'DELETE SESSION'} variant="ghost" onPress={() => (confirmDelete ? remove() : setConfirmDelete(true))} />
+        <Button label="Share image" onPress={share} left={<Icon name="share" size={18} color="#FFFFFF" />} />
+        {shareMsg && (
+          <Body size={12} tone="miss">
+            {shareMsg}
+          </Body>
+        )}
+        <Button label="Done" variant="secondary" onPress={() => router.replace('/(tabs)/shoot')} />
+        <Button label={confirmDelete ? 'Tap again to delete' : 'Delete session'} variant={confirmDelete ? 'danger' : 'ghost'} onPress={() => (confirmDelete ? remove() : setConfirmDelete(true))} />
       </View>
     </Screen>
   );
 }
 
-/** `68 / 100  •  68%` on one line, sized to fit the screen. Counts up on load. */
 function FinalLine({ made, attempts, pct }: { made: number; attempts: number; pct: number | null }) {
   const { width } = useWindowDimensions();
-  const chars = `${made} / ${attempts}  •  ${Math.round((pct ?? 0) * 100)}%`.length;
-  const size = Math.min(112, Math.floor((width - space.md * 2) / (chars * 0.4)));
+  const chars = `${made}/${attempts} ${Math.round((pct ?? 0) * 100)}%`.length + 2;
+  const size = Math.min(104, Math.floor((Math.min(width, 700) - space.md * 2) / (chars * 0.44)));
   return (
-    <View style={{ flexDirection: 'row', alignItems: 'flex-end', marginTop: space.sm }} accessibilityLabel={`${made} of ${attempts}, ${formatPct(pct)}`}>
+    <View style={{ flexDirection: 'row', alignItems: 'baseline', marginTop: 4 }} accessibilityLabel={`${made} of ${attempts}, ${formatPct(pct)}`}>
       <CountUp value={made} size={size} />
-      <Display size={size}>{` / ${attempts}  •  `}</Display>
-      <CountUp value={(pct ?? 0) * 100} format={(n) => `${Math.round(n)}%`} size={size} />
+      <Display size={size} tone="faint">{`/${attempts}  `}</Display>
+      <CountUp value={(pct ?? 0) * 100} format={(n) => `${Math.round(n)}%`} size={size} color={pctColor(pct)} />
     </View>
   );
 }
 
-function Row({ label, value }: { label: string; value: string }) {
+function Tile({ label, value }: { label: string; value: string }) {
   return (
-    <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingVertical: space.sm, borderBottomWidth: 1, borderBottomColor: colors.line }}>
+    <View style={styles.tile}>
       <Label>{label}</Label>
-      <Display size={28}>{value}</Display>
+      <Display size={24}>{value}</Display>
     </View>
   );
 }
+
+function HotCold({ kind, row }: { kind: 'hot' | 'cold'; row: { label: string; made: number; attempts: number; pct: number } | null }) {
+  const c = kind === 'hot' ? heatColors.HOT : heatColors.COLD;
+  return (
+    <View style={[styles.hc, { borderColor: row ? c : colors.line, backgroundColor: row ? `${c}22` : colors.surface }]}>
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+        <Icon name={kind === 'hot' ? 'flame' : 'line'} size={14} color={c} />
+        <Label color={c}>{kind === 'hot' ? 'Hot spot' : 'Cold spot'}</Label>
+      </View>
+      <Display size={22}>{row ? title(row.label) : '—'}</Display>
+      <Body size={13} tone="muted">
+        {row ? `${row.made}/${row.attempts} · ${formatPct(row.pct)}` : '5+ shots in a zone'}
+      </Body>
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  badge: { backgroundColor: colors.madeSoft, borderRadius: radius.pill, paddingHorizontal: 8, paddingVertical: 2 },
+  tiles: { flexDirection: 'row', gap: space.sm, marginTop: space.md },
+  tile: { flex: 1, backgroundColor: colors.surface, borderRadius: radius.md, padding: 10, borderWidth: 1, borderColor: colors.line, gap: 2 },
+  hc: { flex: 1, borderRadius: radius.lg, padding: space.md, borderWidth: 1, gap: 2 },
+});
