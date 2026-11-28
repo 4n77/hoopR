@@ -84,11 +84,15 @@ export async function importGame(): Promise<{ id: string } | { error: string } |
   if (picked.canceled || !picked.assets[0]) return null;
   let game: GameBundle;
   let raw: string;
+  const a = picked.assets[0];
+  if ((a.mimeType ?? '').startsWith('video/') || /\.(mp4|mov|m4v|webm)$/i.test(a.name ?? '')) {
+    return { error: 'That’s a video. Import takes a processed game file (.json). Video upload and processing isn’t live yet.' };
+  }
   try {
     raw = await readText(picked.assets[0]);
     game = normalizeBundle(JSON.parse(raw));
-  } catch (e) {
-    return { error: String((e as Error)?.message ?? e) };
+  } catch {
+    return { error: 'That file isn’t a RUNBACK game file (.json from the game pipeline).' };
   }
   let videoUri: string | null = null;
   const vid = await DocumentPicker.getDocumentAsync({ type: ['video/*'], copyToCacheDirectory: true });
