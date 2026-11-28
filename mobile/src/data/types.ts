@@ -28,6 +28,15 @@ export const DEFAULT_SETTINGS: Settings = {
   defaultCourt: 'FIBA',
 };
 
+export interface GameMeta {
+  id: string;
+  title: string;
+  createdAt: number;
+  videoUri: string | null;
+  score: { A: number; B: number };
+  teams: { A: string; B: string };
+}
+
 /** Local, offline-first store. Solo shooting never needs the network. */
 export interface LocalStore {
   init(): Promise<void>;
@@ -42,6 +51,12 @@ export interface LocalStore {
   upsertPlayer(p: Player): Promise<void>;
   /** Removes the profile and its photo. With `withStats`, also removes everything they logged. */
   deletePlayer(id: string, opts: { withStats: boolean }): Promise<void>;
+
+  listGames(): Promise<GameMeta[]>;
+  /** Raw bundle JSON (see domain/game/types.ts) plus where the video lives on this device. */
+  getGame(id: string): Promise<{ meta: GameMeta; bundleJson: string } | null>;
+  saveGame(meta: GameMeta, bundleJson: string): Promise<void>;
+  deleteGame(id: string): Promise<void>;
 
   getSettings(): Promise<Settings>;
   saveSettings(s: Settings): Promise<void>;

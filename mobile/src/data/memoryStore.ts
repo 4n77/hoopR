@@ -4,7 +4,7 @@
  */
 import type { Player } from '../domain/player';
 import type { ShootingSession, Shot } from '../domain/shooting/types';
-import { DEFAULT_SETTINGS, type LocalStore, type SessionWithShots, type Settings } from './types';
+import { DEFAULT_SETTINGS, type GameMeta, type LocalStore, type SessionWithShots, type Settings } from './types';
 
 interface KV {
   getItem(k: string): string | null;
@@ -16,6 +16,7 @@ interface State {
   sessions: Record<string, SessionWithShots>;
   players: Record<string, Player>;
   settings: Settings;
+  games?: Record<string, { meta: GameMeta; bundleJson: string }>;
 }
 
 const KEY = 'runback.v1';
@@ -74,6 +75,27 @@ export function createMemoryStore(kv?: KV | null): LocalStore {
         if (withStats) delete state.sessions[sid];
         else s.session.playerId = null;
       }
+      persist();
+    },
+    async listGames() {
+      return Object.values(state.games ?? {})
+        .map((g) => clone(g.meta))
+        .sort((a, b) => b.createdAt - a.createdAt);
+    },
+    async getGame(id) {
+      const g = state.games?.[id];
+      return g ? clone(g) : null;
+    },
+    async saveGame(meta, bundleJson) {
+      state.games = { ...(state.games ?? {}), [meta.id]: { meta: clone(meta), bundleJson } };
+      try {
+        persist();
+      } catch {
+        // browser storage full: keep the game for this session only
+      }
+    },
+    async deleteGame(id) {
+      if (state.games) delete state.games[id];
       persist();
     },
     async getSettings() {

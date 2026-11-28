@@ -2,7 +2,7 @@
 import * as SQLite from 'expo-sqlite';
 import type { Player } from '../domain/player';
 import type { ShootingSession, Shot } from '../domain/shooting/types';
-import { DEFAULT_SETTINGS, type LocalStore, type SessionWithShots, type Settings } from './types';
+import { DEFAULT_SETTINGS, type GameMeta, type LocalStore, type SessionWithShots, type Settings } from './types';
 
 const SCHEMA = `
 PRAGMA journal_mode = WAL;
@@ -55,6 +55,12 @@ CREATE TABLE IF NOT EXISTS shots (
   edited INTEGER NOT NULL DEFAULT 0
 );
 CREATE INDEX IF NOT EXISTS idx_shots_session ON shots(shooting_session_id, sequence_number);
+CREATE TABLE IF NOT EXISTS games (
+  id TEXT PRIMARY KEY NOT NULL,
+  created_at INTEGER NOT NULL,
+  meta_json TEXT NOT NULL,
+  bundle_json TEXT NOT NULL
+);
 CREATE TABLE IF NOT EXISTS settings (
   id INTEGER PRIMARY KEY CHECK (id = 1),
   json TEXT NOT NULL
@@ -254,6 +260,24 @@ export function createSqliteStore(name = 'runback.db'): LocalStore {
       });
     },
 
+    async listGames() {
+      const rows = await db.getAllAsync<{ meta_json: string }>('SELECT meta_json FROM games ORDER BY created_at DESC');
+      return rows.map((r) => JSON.parse(r.meta_json) as GameMeta);
+    },
+
+    async getGame(id) {
+      const r = await db.getFirstAsync<{ meta_json: string; bundle_json: string }>('SELECT meta_json, bundle_json FROM games WHERE id = ?', [id]);
+      return r ? { meta: JSON.parse(r.meta_json) as GameMeta, bundleJson: r.bundle_json } : null;
+    },
+
+    async saveGame(meta, bundleJson) {
+      await db.runAsync('INSERT OR REPLACE INTO games (id, created_at, meta_json, bundle_json) VALUES (?,?,?,?)', [meta.id, meta.createdAt, JSON.stringify(meta), bundleJson]);
+    },
+
+    async deleteGame(id) {
+      await db.runAsync('DELETE FROM games WHERE id = ?', [id]);
+    },
+
     async getSettings() {
       const r = await db.getFirstAsync<{ json: string }>('SELECT json FROM settings WHERE id = 1');
       return { ...DEFAULT_SETTINGS, ...(r ? (JSON.parse(r.json) as Partial<Settings>) : {}) };
@@ -264,7 +288,7 @@ export function createSqliteStore(name = 'runback.db'): LocalStore {
     },
 
     async eraseAll() {
-      await db.execAsync('DELETE FROM shots; DELETE FROM shooting_sessions; DELETE FROM players; DELETE FROM settings;');
+      await db.execAsync('DELETE FROM shots; DELETE FROM shooting_sessions; DELETE FROM players; DELETE FROM games; DELETE FROM settings;');
     },
   };
 }
