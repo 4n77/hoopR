@@ -1,0 +1,9 @@
+# YOLO dataset for the on-device solo detector.
+# Class order MUST match RUNBACK_DETECTOR_SPEC.classes in mobile/src/vision/yolo.ts.
+path: ./data          # images/{train,val}, labels/{train,val} in YOLO txt format
+train: images/train
+val: images/val
+names:
+  0: ball
+  1: rim
+  2: person
